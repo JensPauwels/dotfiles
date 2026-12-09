@@ -17,3 +17,4 @@ vim.opt.termguicolors = true
 
 require("lazy").setup("plugins", {})
 require("keymaps")
+require("focus")

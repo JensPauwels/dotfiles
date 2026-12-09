@@ -51,6 +51,15 @@ vim.opt.signcolumn = "yes"
 vim.opt.scrolloff = 8
 vim.opt.cursorline = true
 
+-- Look: rounded borders on every float, no "~" past the end of the file,
+-- diagonal fill for deleted diff lines, mode shown by the status line only
+vim.o.winborder = "rounded"
+vim.opt.fillchars = { eob = " ", diff = "╱", fold = " " }
+vim.opt.showmode = false
+vim.opt.pumheight = 12
+-- Text stays put when a split opens or closes
+vim.opt.splitkeep = "screen"
+
 -- Preview :s/…/…/ in a split while typing
 vim.opt.inccommand = "split"
 

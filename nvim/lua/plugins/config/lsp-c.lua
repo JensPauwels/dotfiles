@@ -46,6 +46,14 @@ function M.setup()
 
 	vim.diagnostic.config({
 		virtual_text = { spacing = 2, prefix = "●" },
+		signs = {
+			text = {
+				[vim.diagnostic.severity.ERROR] = "\u{f057}",
+				[vim.diagnostic.severity.WARN] = "\u{f071}",
+				[vim.diagnostic.severity.INFO] = "\u{f05a}",
+				[vim.diagnostic.severity.HINT] = "\u{f0eb}",
+			},
+		},
 		severity_sort = true,
 		float = { border = "rounded", source = true },
 	})

@@ -11,6 +11,19 @@ return {
 					ignored = true,
 					exclude = { "node_modules", ".git", "dist", ".terraform", "vendor", "coverage", ".next", "build" },
 				},
+				-- Go tests sit next to their file; hidden until T shows them.
+				explorer = {
+					exclude = { "*_test.go" },
+					actions = {
+						toggle_tests = function(picker)
+							local hidden = vim.tbl_contains(picker.opts.exclude, "*_test.go")
+							picker.opts.exclude = hidden and {} or { "*_test.go" }
+							picker.list:set_target()
+							picker:find()
+						end,
+					},
+					win = { list = { keys = { ["T"] = "toggle_tests" } } },
+				},
 			},
 		},
 		bigfile = { enabled = true },
@@ -20,6 +33,8 @@ return {
 		notifier = { enabled = true, history = true },
 		quickfile = { enabled = true },
 		statuscolumn = { enabled = true },
+		-- thin indent guides, the current scope a shade brighter; no animation
+		indent = { enabled = true, animate = { enabled = false }, scope = { enabled = true } },
 		words = { enabled = true },
 		input = { enabled = true },
 		image = { enabled = false },
