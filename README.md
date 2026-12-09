@@ -1,12 +1,12 @@
-# Dotfiles - Catppuccin Setup
+# Dotfiles - Aura Setup
 
-This repository contains my dotfiles configured with the beautiful Catppuccin theme across Neovim, tmux, and Ghostty.
+This repository contains my dotfiles configured with one theme (Aura's accents on a blue-slate background, orange instead of purple) across Neovim, tmux, and Ghostty.
 
 ## Features
 
-- **Neovim**: Catppuccin Mocha theme with full integration
-- **Tmux**: Catppuccin Mocha theme with custom status bar
-- **Ghostty**: Catppuccin Mocha theme with rounded borders and transparency
+- **Neovim**: a local colorscheme (`nvim/local/aura.nvim`)
+- **Tmux**: the same colours, a plugin-free status bar at the top with pill tabs
+- **Ghostty**: Aura theme with the blue-slate background and orange accent, Geist Mono
 
 ## Installation
 
@@ -26,30 +26,27 @@ stow */
 
 ### Neovim
 - Install [lazy.nvim](https://github.com/folke/lazy.nvim) plugin manager
-- The Catppuccin theme will be automatically installed via the plugin configuration
+- The Aura colorscheme lives in this repo, nothing to install
 
 ### Tmux
-- Install [TPM (Tmux Plugin Manager)](https://github.com/tmux-plugins/tpm):
-  ```bash
-  git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
-  ```
-- After symlinking the config, install plugins: `prefix + I` (default: `Ctrl-s + I`)
+- tmux 3.4 or newer; no plugins or plugin manager needed
 
 ### Ghostty
 - Install [Ghostty terminal](https://mitchellh.com/ghostty)
-- Install a Nerd Font like [JetBrains Mono](https://www.nerdfonts.com/font-downloads)
+- Install the GeistMono Nerd Font (`brew install --cask font-geist-mono-nerd-font`, or from [Nerd Fonts](https://www.nerdfonts.com/font-downloads))
 
 ## Theme Details
 
-All configurations use **Catppuccin Mocha** flavor for consistency:
-- Background: `#1e1e2e`
-- Primary accent: `#89b4fa` (blue)
-- Secondary accents match the Catppuccin palette
+All configurations use the same palette:
+- Background: `#1c212c` (blue slate)
+- Primary accent: `#ff9e64` (orange, where Aura has purple)
+- Other accents from Aura: green `#61ffca`, amber `#ffca85`, pink `#f694ff`, blue `#82e2ff`
+- To change a colour: `nvim/local/aura.nvim/lua/aura/palette.lua` and the `@colour` lines in `tmux/.tmux.conf`
 
 ## Customization
 
 Each configuration file is well-commented and can be easily customized:
-- `nvim/lua/plugins/theme-c.lua` - Neovim theme settings
+- `nvim/local/aura.nvim` - Neovim colorscheme and status line colours
 - `tmux/.tmux.conf` - Tmux configuration and theme
 - `ghostty/config` - Ghostty terminal settings
 

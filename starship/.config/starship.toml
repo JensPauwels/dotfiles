@@ -1,0 +1,107 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# Shared prompt for the laptop (zsh) and the agent VM (bash). Aura Soft Dark colours.
+# Only the modules listed in `format` are shown; add a module name there to enable it.
+palette = "aura"
+command_timeout = 1000
+
+format = """
+$hostname\
+$directory\
+$git_branch\
+$git_state\
+$git_status\
+$kubernetes\
+$nodejs\
+$golang\
+$php\
+$terraform\
+$cmd_duration\
+$line_break\
+$jobs\
+$character"""
+
+[palettes.aura]
+accent = "#ff9e64"
+green = "#61ffca"
+orange = "#ffca85"
+pink = "#f694ff"
+blue = "#82e2ff"
+red = "#ff6767"
+muted = "#6d6d6d"
+
+# Only shown over SSH, so it is obvious when a shell is on the VM and not the laptop.
+[hostname]
+ssh_only = true
+format = "[ $hostname]($style) "
+style = "bold orange"
+
+[directory]
+style = "bold accent"
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+symbol = " "
+format = "[$symbol$branch]($style) "
+style = "pink"
+
+[git_status]
+format = '([$all_status$ahead_behind]($style) )'
+style = "orange"
+
+[git_state]
+style = "orange"
+
+# Shows the active kube context whenever a kubeconfig has one selected.
+[kubernetes]
+disabled = false
+symbol = "󱃾 "
+format = '[$symbol$context( \($namespace\))]($style) '
+style = "blue"
+
+# Production contexts turn red; the long GKE connect-gateway names are shortened to the cluster name.
+[[kubernetes.contexts]]
+context_pattern = "connectgateway_[^_]*prod[^_]*_global_(?P<name>.+)"
+context_alias = "$name"
+style = "bold red"
+
+[[kubernetes.contexts]]
+context_pattern = "connectgateway_[^_]+_global_(?P<name>.+)"
+context_alias = "$name"
+
+[[kubernetes.contexts]]
+context_pattern = ".*prod.*"
+style = "bold red"
+
+[nodejs]
+symbol = " "
+format = "[$symbol($version)]($style) "
+style = "green"
+
+[golang]
+symbol = " "
+format = "[$symbol($version)]($style) "
+style = "blue"
+
+[php]
+symbol = " "
+format = "[$symbol($version)]($style) "
+style = "accent"
+
+[terraform]
+symbol = "󱁢 "
+format = "[$symbol$workspace]($style) "
+style = "accent"
+
+[cmd_duration]
+min_time = 3000
+format = "[ $duration]($style) "
+style = "muted"
+
+[jobs]
+style = "blue"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
