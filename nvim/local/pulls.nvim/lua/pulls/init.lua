@@ -78,6 +78,7 @@ local function set_hl()
 		PullsAddWord = "DiffText",
 		PullsDeleteWord = "DiffText",
 		PullsHunk = "Folded",
+		PullsFiller = "NonText",
 		PullsLineNr = "LineNr",
 		PullsTitle = "Title",
 		PullsDim = "Comment",

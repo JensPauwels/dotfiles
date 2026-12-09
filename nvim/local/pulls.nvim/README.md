@@ -64,7 +64,8 @@ clone you are in, with `gh pr checkout`:
    it off; `:PR done` restores your gitsigns settings). `]h`/`[h` move
    between the hunks of the file.
 5. Review threads are diagnostics on their lines (`<leader>e` shows the
-   whole thread).
+   whole thread). Threads on removed lines show on the base version: in
+   the left window of the split view, or the buffer of a deleted file.
 6. When the pull request changes a `package.json` or the lockfile, you are
    asked to run the install (bun, pnpm, yarn or npm, from the lockfile);
    language servers restart afterwards. Again on `:PR done`. Set
@@ -78,6 +79,7 @@ While reviewing:
 | `]f` / `[f` | next / previous changed file |
 | `<leader>pc` | comment on the line, or the selected lines |
 | `<leader>pr` | reply to the thread on the line |
+| `<leader>pb` | split view: the base version on the left, side by side in diff mode, each side labelled OLD / NEW, removed red on the left and added green on the right (50/50, or the share in `vim.g.focus_resize_ratio` for the side you are in); stays on from file to file, again (or closing the left window) turns it off |
 | `<leader>pv` | toggle Viewed for the file |
 | `<leader>ps` | submit a review: approve, request changes or comment |
 | `<leader>po` | overview and conversation (the pulls tab) |
@@ -163,7 +165,7 @@ With lazy.nvim, point `dir` at this folder and set `main = "pulls"`; see
 ## Highlights
 
 `PullsAdd`, `PullsDelete`, `PullsAddWord`, `PullsDeleteWord`, `PullsHunk`,
-`PullsLineNr`, `PullsTitle`, `PullsDim`, `PullsOpen`, `PullsDraft`,
+`PullsFiller`, `PullsLineNr`, `PullsTitle`, `PullsDim`, `PullsOpen`, `PullsDraft`,
 `PullsMerged`, `PullsClosed`, `PullsPass`, `PullsFail`, `PullsPending`,
 `PullsThread`, `PullsThreadBorder`, `PullsThreadAuthor`, `PullsStatusA`,
 `PullsStatusM`, `PullsStatusD`, `PullsStatusR`. All are `default` links.

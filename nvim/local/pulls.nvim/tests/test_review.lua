@@ -499,6 +499,87 @@ return {
 	},
 
 	{
+		"split view: base on the left in diff mode, follows the file, off again",
+		function()
+			local root = clone()
+			start()
+			vim.cmd("cclose")
+			vim.cmd.edit(root .. "/src/app.lua")
+			local main = api.nvim_get_current_win()
+			local function settle()
+				vim.wait(50)
+			end
+			local function base_win()
+				for _, w in ipairs(api.nvim_tabpage_list_wins(0)) do
+					if api.nvim_buf_get_name(api.nvim_win_get_buf(w)):match("^pulls://base/") then
+						return w
+					end
+				end
+			end
+			R.split_view()
+			local left = assert(base_win(), "no base window")
+			H.eq(api.nvim_get_current_win(), main, "focus stays on the file")
+			H.eq(api.nvim_buf_get_name(api.nvim_win_get_buf(left)), "pulls://base/src/app.lua")
+			H.eq(api.nvim_buf_get_lines(api.nvim_win_get_buf(left), 0, 3, false), { "a", "b", "c" })
+			H.eq(api.nvim_win_get_position(left)[2] < api.nvim_win_get_position(main)[2], true, "base is on the left")
+			H.truthy(vim.wo[main].diff and vim.wo[left].diff, "both in diff mode")
+			-- each side says what it is; removed is red on the left
+			H.match(vim.wo[left].winbar, "OLD.*main")
+			H.match(vim.wo[main].winbar, "NEW.*#7 feature")
+			H.match(vim.wo[left].winhighlight, "DiffAdd:PullsDelete")
+			H.match(vim.wo[main].winhighlight, "DiffAdd:PullsAdd")
+			-- the thread on a removed line shows on the base side
+			local d = vim.diagnostic.get(api.nvim_win_get_buf(left), { namespace = R._ns })
+			H.eq(#d, 1)
+			H.match(d[1].message, "old value")
+			-- comments belong on the pull request's side
+			api.nvim_set_current_win(left)
+			local before = #H.calls()
+			R.comment(2, 2)
+			H.truthy(H.note("base version"))
+			H.eq(#H.calls(), before)
+			-- from the base window, ]f moves the file's window; an added file
+			-- has an empty base
+			R.next_file(-1)
+			settle()
+			H.eq(api.nvim_get_current_win(), main)
+			H.eq(api.nvim_buf_get_name(0), root .. "/docs/new.md")
+			left = assert(base_win(), "base window follows")
+			H.eq(api.nvim_buf_get_name(api.nvim_win_get_buf(left)), "pulls://base/docs/new.md")
+			H.eq(api.nvim_buf_get_lines(api.nvim_win_get_buf(left), 0, -1, false), { "" })
+			H.truthy(vim.wo[main].diff and vim.wo[left].diff)
+			-- a deleted file has nothing to compare: one window
+			R.next_file(-1)
+			settle()
+			H.eq(api.nvim_buf_get_name(0), "pulls://base/docs/gone.md")
+			H.eq(#api.nvim_tabpage_list_wins(0), 1)
+			H.eq(vim.wo[main].diff, false)
+			-- and it comes back with the next changed file
+			R.next_file(-1)
+			settle()
+			H.eq(api.nvim_buf_get_name(0), root .. "/src/app.lua")
+			H.truthy(base_win(), "split is back")
+			R.split_view()
+			H.eq(base_win(), nil)
+			H.eq(#api.nvim_tabpage_list_wins(0), 1)
+			H.eq(vim.wo[main].diff, false)
+			H.eq(vim.wo[main].winbar, "", "the label goes with the split")
+			H.eq(vim.wo[main].winhighlight, "")
+			-- closing the base window turns it off too
+			R.split_view()
+			api.nvim_win_close(assert(base_win()), true)
+			settle()
+			H.eq(vim.wo[main].diff, false)
+			R.next_file(-1)
+			settle()
+			H.eq(api.nvim_buf_get_name(0), root .. "/docs/new.md")
+			H.eq(base_win(), nil, "stays off")
+			H.eq(vim.wo[main].diff, false, "a file seen in the split does not bring diff mode back")
+			H.eq(vim.wo[main].winbar, "")
+		end,
+	},
+
+	{
 		"keymaps exist only while reviewing",
 		function()
 			clone()

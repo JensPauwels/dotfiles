@@ -285,13 +285,16 @@ local function decorate(buf)
 	if not S or not api.nvim_buf_is_loaded(buf) then
 		return
 	end
-	local path = rel(api.nvim_buf_get_name(buf))
+	local name = api.nvim_buf_get_name(buf)
+	local path = rel(name)
 	if not path then
 		return
 	end
+	-- The base version of a file carries the threads on removed lines
+	local side = name:match("^pulls://base/") and "LEFT" or "RIGHT"
 	local diags = {}
 	for _, t in ipairs(S.threads[path] or {}) do
-		if t.line and t.side == "RIGHT" then
+		if t.line and t.side == side then
 			diags[#diags + 1] = {
 				lnum = t.line - 1,
 				col = 0,
@@ -548,19 +551,32 @@ local function follow()
 end
 M._follow = follow
 
+--- Read-only buffer "pulls://base/<path>" with the file as it is on the
+--- base branch (empty for a file the pull request adds).
+--- @param old_path? string  where the file lived before a rename
+local function base_buf(path, old_path, listed)
+	local name = "pulls://base/" .. path
+	for _, b in ipairs(api.nvim_list_bufs()) do
+		if api.nvim_buf_get_name(b) == name then
+			return b
+		end
+	end
+	local buf = api.nvim_create_buf(listed or false, true)
+	api.nvim_buf_set_name(buf, name)
+	-- not through git(): that trims, and blank lines at the ends are part of the file
+	local r = vim.system({ "git", "-C", S.root, "show", S.base .. ":" .. (old_path or path) }, { text = true }):wait()
+	local text = r.code == 0 and (r.stdout or "") or ""
+	api.nvim_buf_set_lines(buf, 0, -1, false, vim.split((text:gsub("\n$", "")), "\n"))
+	vim.bo[buf].modifiable = false
+	vim.bo[buf].filetype = vim.filetype.match({ filename = path }) or ""
+	decorate(buf)
+	return buf
+end
+
 --- Deleted files have nothing on disk: show the base version instead.
 local function prepare(item)
 	if item.status == "D" then
-		local buf = vim.fn.bufnr("pulls://base/" .. item.path)
-		if buf == -1 then
-			buf = api.nvim_create_buf(true, true)
-			api.nvim_buf_set_name(buf, "pulls://base/" .. item.path)
-			local _, text = git(S.root, { "show", S.base .. ":" .. item.path })
-			api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n"))
-			vim.bo[buf].modifiable = false
-			vim.bo[buf].filetype = vim.filetype.match({ filename = item.path }) or ""
-		end
-		item.buf = buf
+		item.buf = base_buf(item.path, nil, true)
 		item.pos = nil
 		return
 	end
@@ -785,6 +801,7 @@ local function keymaps(on)
 		{ "n", "<leader>pr", function() M.reply() end, "Review: reply to thread" },
 		{ "n", "<leader>pv", function() M.toggle_viewed() end, "Review: toggle file viewed" },
 		{ "n", "<leader>ps", function() M.submit() end, "Review: approve / request changes / comment" },
+		{ "n", "<leader>pb", function() M.split_view() end, "Review: split view, base version on the left" },
 		{ "n", "<leader>po", function() M.overview() end, "Review: PR overview and conversation" },
 		{ "n", "<leader>pd", function() M.done() end, "Review: finish and go back to your branch" },
 		{ "n", "R", function() M.refresh() end, "Review: pull the PR's new commits and reload" },
@@ -848,6 +865,189 @@ local function set_base()
 	end
 end
 
+-- Split view ----------------------------------------------------------------
+-- The base version of the file in a window on the left, the two in Neovim's
+-- diff mode. It follows the file shown in the window it was opened for.
+
+--- @type { win: integer, main: integer, buf: integer, base: integer }|nil
+local split = nil
+
+--- gitsigns' inline review colours would double up with diff mode.
+local function inline(on)
+	local ok, gs = pcall(require, "gitsigns")
+	if ok and saved_gs then
+		gs.toggle_linehl(on)
+		gs.toggle_word_diff(on)
+		gs.toggle_deleted(on)
+	end
+end
+
+local function diffoff(win)
+	if win and api.nvim_win_is_valid(win) then
+		api.nvim_win_call(win, function() vim.cmd("diffoff") end)
+	end
+end
+
+-- Diff mode paints "only on this side" green on both sides. Here the left
+-- is the old version, so what is only there was removed: red. The right is
+-- the pull request: green. The filler where the other side has more lines
+-- (DiffDelete) is no change of its own: a faint hatch, no colour.
+local side_hl = {
+	old = "DiffAdd:PullsDelete,DiffChange:PullsDelete,DiffText:PullsDeleteWord,DiffDelete:PullsFiller",
+	new = "DiffAdd:PullsAdd,DiffChange:PullsAdd,DiffText:PullsAddWord,DiffDelete:PullsFiller",
+}
+
+--- Title bar of a side: "OLD  main" / "NEW  #7 feature".
+local function side_bar(which)
+	local function esc(text)
+		return (tostring(text or ""):gsub("%%", "%%%%"))
+	end
+	if which == "old" then
+		return "%#PullsStatusD# OLD %#PullsDim# " .. esc(S.base_ref or "base") .. " (before the pull request)%*"
+	end
+	return "%#PullsStatusA# NEW %#PullsDim# #" .. S.number .. " " .. esc(S.head_ref) .. "%*"
+end
+
+--- Label and colour window `win` as the old or new side.
+local function dress(win, which)
+	vim.wo[win][0].winhighlight = side_hl[which]
+	vim.wo[win][0].winbar = side_bar(which)
+end
+
+--- Take label, colours and diff mode off `win` again. A window remembers
+--- these per buffer, so a file that was shown in the split can bring them
+--- back when it is opened later: this is also run on every BufEnter.
+local function undress(win)
+	if win and api.nvim_win_is_valid(win) and vim.wo[win].winbar:match("^%%#PullsStatus") then
+		vim.wo[win][0].winhighlight = ""
+		vim.wo[win][0].winbar = ""
+		diffoff(win)
+	end
+end
+
+--- Close the base window; the mode (S.split_on) is left as it is.
+local function hide_split()
+	local sp = split
+	if not sp then
+		return
+	end
+	split = nil
+	diffoff(sp.main)
+	undress(sp.main)
+	if sp.win and api.nvim_win_is_valid(sp.win) then
+		pcall(api.nvim_win_close, sp.win, true)
+	end
+	inline(true)
+end
+
+--- Show the base version next to the file in `win`, or hide the base
+--- window when that file has nothing to compare (not in the pull request,
+--- deleted by it).
+local function show_split(win)
+	local buf = api.nvim_win_get_buf(win)
+	local name = api.nvim_buf_get_name(buf)
+	local path = rel(name)
+	local f = path and S.by_path[path]
+	if not f or f.status == "D" or name:match("^pulls://") or vim.bo[buf].buftype ~= "" then
+		hide_split()
+		return
+	end
+	local base = base_buf(f.path, f.old_path)
+	if split and split.main == win and api.nvim_win_is_valid(split.win) then
+		diffoff(split.win)
+		diffoff(win)
+		api.nvim_win_set_buf(split.win, base)
+	else
+		hide_split()
+		split = { main = win, win = api.nvim_open_win(base, false, { split = "left", win = win }) }
+		vim.wo[split.win].winfixwidth = false
+		-- Half each of what the file's window had. With a focus-resize setup
+		-- (vim.g.focus_resize_ratio, e.g. 0.7) the side you are in gets that
+		-- share instead, and the base window takes part in it.
+		local ratio = tonumber(vim.g.focus_resize_ratio)
+		vim.w[split.win].focus_resize = true
+		local total = api.nvim_win_get_width(win) + api.nvim_win_get_width(split.win)
+		api.nvim_win_set_width(split.win, math.floor(total * (ratio and (1 - ratio) or 0.5)))
+	end
+	split.buf, split.base = buf, base
+	dress(split.win, "old")
+	dress(win, "new")
+	inline(false)
+	for _, w in ipairs({ split.win, win }) do
+		api.nvim_win_call(w, function() vim.cmd("diffthis") end)
+	end
+	-- line the base up with where you are reading
+	api.nvim_win_call(win, function() vim.cmd("syncbind") end)
+end
+
+--- Keep the base window on the file of its main window (BufEnter).
+local function sync_split()
+	local win = api.nvim_get_current_win()
+	if not (split and (win == split.win or win == split.main)) then
+		undress(win)
+	end
+	if not S or not S.split_on then
+		return
+	end
+	if api.nvim_win_get_config(win).relative ~= "" or vim.bo.filetype:match("^snacks_picker") then
+		return
+	end
+	if split and win == split.win then
+		local opened = api.nvim_win_get_buf(win)
+		if opened == split.base then
+			return
+		end
+		-- a file was opened in the base window: it belongs in the main one
+		if not api.nvim_win_is_valid(split.main) then
+			hide_split()
+			return
+		end
+		local pos = api.nvim_win_get_cursor(win)
+		api.nvim_win_set_buf(win, split.base)
+		api.nvim_win_set_buf(split.main, opened)
+		pcall(api.nvim_win_set_cursor, split.main, pos)
+		api.nvim_set_current_win(split.main)
+		win = split.main
+	end
+	if split and win ~= split.main then
+		return -- your other windows are left alone
+	end
+	if split and split.buf == api.nvim_win_get_buf(win) and api.nvim_win_is_valid(split.win) then
+		return
+	end
+	show_split(win)
+end
+
+--- From the base window back to the file's window, where lines are the
+--- pull request's.
+local function to_main()
+	if split and api.nvim_get_current_win() == split.win and api.nvim_win_is_valid(split.main) then
+		api.nvim_set_current_win(split.main)
+	end
+end
+
+--- Toggle the split view. It stays on while you walk the changed files.
+function M.split_view()
+	if not S or not S.base then
+		notify("Not reviewing a pull request (:PR review)", vim.log.levels.WARN)
+		return
+	end
+	if S.split_on then
+		S.split_on = false
+		hide_split()
+		notify("Split view off")
+		return
+	end
+	S.split_on = true
+	if vim.bo.filetype:match("^snacks_picker") then
+		vim.cmd.wincmd("p")
+	end
+	show_split(api.nvim_get_current_win())
+	if not split then
+		notify("Split view on: it shows when you open a changed file")
+	end
+end
+
 --- Fetch diff, threads and viewed state; then decorate everything.
 local function load(cb)
 	local s = S
@@ -905,6 +1105,13 @@ local function activate(s, cb)
 		if S ~= s then
 			return
 		end
+		-- The base may have moved (refresh): base buffers are rebuilt from it
+		hide_split()
+		for _, b in ipairs(api.nvim_list_bufs()) do
+			if api.nvim_buf_get_name(b):match("^pulls://base/") and #vim.fn.win_findbuf(b) == 0 then
+				api.nvim_buf_delete(b, { force = true })
+			end
+		end
 		s.base = base
 		set_base()
 		keymaps(true)
@@ -921,10 +1128,35 @@ local function activate(s, cb)
 				if not vim.bo.filetype:match("^snacks_picker") then
 					vim.schedule(follow)
 				end
+				vim.schedule(sync_split)
+			end,
+		})
+		api.nvim_create_autocmd("WinClosed", {
+			group = group,
+			callback = function(ev)
+				local closed = tonumber(ev.match)
+				if not split then
+					return
+				end
+				if closed == split.win then
+					-- closing the base window turns the split view off
+					split.win = nil
+					if S then
+						S.split_on = false
+					end
+					vim.schedule(hide_split)
+				elseif closed == split.main then
+					vim.schedule(hide_split)
+				end
 			end,
 		})
 		vim.cmd("silent! checktime")
-		load(cb)
+		load(function()
+			sync_split()
+			if cb then
+				cb()
+			end
+		end)
 	end)
 end
 
@@ -1145,6 +1377,7 @@ function M.done()
 	if p then
 		p:close()
 	end
+	hide_split()
 	S = nil
 	forget(s.root)
 	set_base()
@@ -1183,10 +1416,11 @@ end
 local function open_file(idx, line)
 	local f = S.files[idx]
 	local item = { file = S.root .. "/" .. f.path, path = f.path, status = f.status, first = f.first }
-	-- Never take over the sidebar window.
+	-- Never take over the sidebar window, or the base side of the split view.
 	if vim.bo.filetype:match("^snacks_picker") then
 		vim.cmd.wincmd("p")
 	end
+	to_main()
 	prepare(item)
 	if item.buf then
 		api.nvim_win_set_buf(0, item.buf)
@@ -1229,6 +1463,7 @@ function M.next_change(dir)
 	if vim.bo.filetype:match("^snacks_picker") then
 		vim.cmd.wincmd("p")
 	end
+	to_main()
 	local idx, n = file_index(), #S.files
 	if idx > 0 then
 		local cur = vim.fn.line(".")
@@ -1280,6 +1515,10 @@ function M.comment(l1, l2)
 	local f, path = current_file()
 	if not f then
 		notify("This file is not part of #" .. S.number, vim.log.levels.WARN)
+		return
+	end
+	if api.nvim_buf_get_name(0):match("^pulls://base/") then
+		notify("This is the base version; comment on the pull request's side (the right window)", vim.log.levels.WARN)
 		return
 	end
 	if vim.bo.modified then
@@ -1466,6 +1705,7 @@ M._ns = ns
 
 --- Drop the active review without touching git. Meant for tests.
 function M._reset()
+	hide_split()
 	S = nil
 	keymaps(false)
 	api.nvim_clear_autocmds({ group = group })
