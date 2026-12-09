@@ -16,7 +16,7 @@ import (
 
 // Aura Soft Dark, the palette of the rest of the dotfiles.
 var (
-	cPurple = lipgloss.Color("#a277ff")
+	cAccent = lipgloss.Color("#ff9e64")
 	cGreen  = lipgloss.Color("#61ffca")
 	cOrange = lipgloss.Color("#ffca85")
 	cRed    = lipgloss.Color("#ff6767")
@@ -24,14 +24,14 @@ var (
 	cDim    = lipgloss.Color("#b4b2c0")
 	cGray   = lipgloss.Color("#6d6d6d")
 
-	sTitle  = lipgloss.NewStyle().Bold(true).Foreground(cPurple)
+	sTitle  = lipgloss.NewStyle().Bold(true).Foreground(cAccent)
 	sText   = lipgloss.NewStyle().Foreground(cFg)
 	sDim    = lipgloss.NewStyle().Foreground(cDim)
 	sGray   = lipgloss.NewStyle().Foreground(cGray)
 	sOK     = lipgloss.NewStyle().Foreground(cGreen)
 	sWarn   = lipgloss.NewStyle().Foreground(cOrange)
 	sErr    = lipgloss.NewStyle().Foreground(cRed)
-	sAccent = lipgloss.NewStyle().Foreground(cPurple)
+	sAccent = lipgloss.NewStyle().Foreground(cAccent)
 )
 
 func envOr(k, d string) string {

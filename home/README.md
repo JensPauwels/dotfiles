@@ -47,7 +47,7 @@ Each is also a command: `home pr`, `home open`, `home sessions`, `home wt`,
 | --- | --- |
 | `●` orange | the agent asks for your input |
 | `✓` green | it finished while you were elsewhere; gone once you visit the window |
-| `◐` purple | it is working |
+| `◐` blue | it is working |
 
 Windows in other sessions that ask for input are listed on the right as
 `session:window`. `prefix + a` goes to the next waiting one (asking first,
