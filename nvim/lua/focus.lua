@@ -34,11 +34,11 @@ local function resize()
 	-- Only grows: a window that already has more (the only split) stays as is
 	local want_w = math.floor(width * RATIO)
 	if vim.api.nvim_win_get_width(win) < want_w then
-		vim.api.nvim_win_set_width(win, want_w)
+		vim.api.nvim_win_resize(win, want_w, -1)
 	end
 	local want_h = math.floor((vim.o.lines - vim.o.cmdheight - 1) * RATIO)
 	if vim.api.nvim_win_get_height(win) < want_h then
-		vim.api.nvim_win_set_height(win, want_h)
+		vim.api.nvim_win_resize(win, -1, want_h)
 	end
 end
 

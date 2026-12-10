@@ -112,10 +112,22 @@ local function with_clients(buf, method, label, valid, cb)
 	try()
 end
 
+-- Neovim 0.13 renamed vim.uri_from_bufnr and deprecated character_offset;
+-- older versions keep the old names.
+local uri_from_buf = vim.uri and vim.uri.from_buf or vim.uri_from_bufnr
+
+local function character(buf, row, col, encoding)
+	if vim.fn.has("nvim-0.11") == 0 then
+		return vim.lsp.util.character_offset(buf, row, col, encoding)
+	end
+	local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+	return vim.str_utfindex(line, encoding, math.min(col, #line), false)
+end
+
 local function params(buf, row, col, client)
 	return {
-		textDocument = { uri = vim.uri_from_bufnr(buf) },
-		position = { line = row, character = vim.lsp.util.character_offset(buf, row, col, client.offset_encoding) },
+		textDocument = { uri = uri_from_buf(buf) },
+		position = { line = row, character = character(buf, row, col, client.offset_encoding) },
 	}
 end
 

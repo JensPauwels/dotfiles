@@ -967,7 +967,12 @@ local function show_split(win)
 		local ratio = tonumber(vim.g.focus_resize_ratio)
 		vim.w[split.win].focus_resize = true
 		local total = api.nvim_win_get_width(win) + api.nvim_win_get_width(split.win)
-		api.nvim_win_set_width(split.win, math.floor(total * (ratio and (1 - ratio) or 0.5)))
+		local width = math.floor(total * (ratio and (1 - ratio) or 0.5))
+		if api.nvim_win_resize then
+			api.nvim_win_resize(split.win, width, -1)
+		else -- before Neovim 0.13
+			api.nvim_win_set_width(split.win, width)
+		end
 	end
 	split.buf, split.base = buf, base
 	dress(split.win, "old")
