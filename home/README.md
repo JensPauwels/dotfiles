@@ -69,9 +69,10 @@ it into the mark.
 | prompt submitted, tool finished | `working` |
 | permission asked (Claude: `Notification`, Codex: `PermissionRequest`) | `waiting` |
 | turn finished (`Stop`) | `done` |
-| session ended (Claude) | cleared |
+| session ended (`SessionEnd`) | cleared |
 
-The hooks are in `~/.claude/settings.json` and `~/.codex/hooks.json`. After
+The hooks are in `~/.claude/settings.json` and `~/.codex/hooks.json` (from
+this package; Codex asks you to trust them once, in `/hooks`). After
 you allow a tool, the mark stays `●` until that tool finishes: there is no
 hook for the moment you answer. An agent that is killed leaves its last mark
 behind; `home agent clear` in that window removes it.
