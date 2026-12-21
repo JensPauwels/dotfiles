@@ -23,6 +23,7 @@ var (
 	cFg     = lipgloss.Color("#edecee")
 	cDim    = lipgloss.Color("#b4b2c0")
 	cGray   = lipgloss.Color("#6d6d6d")
+	cPill   = "#38415a"
 
 	sTitle  = lipgloss.NewStyle().Bold(true).Foreground(cAccent)
 	sText   = lipgloss.NewStyle().Foreground(cFg)

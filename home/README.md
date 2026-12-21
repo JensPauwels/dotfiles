@@ -1,11 +1,13 @@
 # home
 
-Two small things on top of tmux, which otherwise stays as it is:
+Three small things on top of tmux, which otherwise stays as it is:
 
 - a **picker** in a popup (`prefix + Space`) for the things done all day:
   toggle a port forward, review a pull request, open a repository;
 - **agent marks** on the window names in the status line, so you see which
-  tab has a Claude Code or Codex that needs you.
+  tab has a Claude Code or Codex that needs you;
+- **todos** in a popup (`prefix + t`), with vim keys, that start Claude on a
+  todo in its project's repository.
 
 Go + Bubble Tea, like `pf-tui`.
 
@@ -40,14 +42,17 @@ Each is also a command: `home pr`, `home open`, `home sessions`, `home wt`,
 ## Agent marks
 
 ```
- 1 nvim  2 claude ●  3 api ✓  4 claude ◐           ● work:2  ~/dotfiles  12:37
+ 1 nvim  2 claude ●  3 api ✓  4 claude            ● work:2  ~/dotfiles  12:37
 ```
+
+The windows you are not in show the state as the whole pill: orange, green,
+or a muted blue.
 
 | Mark | Meaning |
 | --- | --- |
 | `●` orange | the agent asks for your input |
 | `✓` green | it finished while you were elsewhere; gone once you visit the window |
-| `◐` blue | it is working |
+| `` blue | it is working |
 
 Windows in other sessions that ask for input are listed on the right as
 `session:window`. `prefix + a` goes to the next waiting one (asking first,
@@ -76,6 +81,69 @@ this package; Codex asks you to trust them once, in `/hooks`). After
 you allow a tool, the mark stays `●` until that tool finishes: there is no
 hook for the moment you answer. An agent that is killed leaves its last mark
 behind; `home agent clear` in that window removes it.
+
+## Todos
+
+```
+ todo   2 today · 4 open                                lists · projects
+ ──────────────────────────────────────────────────────────────────────
+ Today
+ ▎ ○  Answer Stripe support about payouts                       backend
+   ○  Review the KYC pull request                               backend
+
+ Next
+   ○  Look into Grafana alert noise                             backend
+
+ Done today
+   ✓  Codex hooks for the agent pills                          dotfiles
+```
+
+`prefix + t` (or `home todo`). Three lists, Today, Next and Someday, and
+what you finished today. A `#word` in a todo is its project, as in
+`#pawshake/feature-x`: shown on the right, and `tab` groups the todos by
+project instead. While you type a `#`, it suggests the projects in your
+todos and the folders in `~/dev` (two levels); `tab` completes, `^n` `^p`
+pick another. A `#` followed by a digit (`PR #123`) is just text.
+
+| Key | |
+| --- | --- |
+| `j` `k` `gg` `G` `^d` `^u` | move |
+| `o` `O` | a new todo below or above, in the same list (and project, in the projects view) |
+| `i` `a` `S` | edit at the start, at the end, or from scratch |
+| `x` or `space` | done, or not done again |
+| `dd` · `u` | delete · undo |
+| `>` `<` | to a later or earlier list (Today › Next › Someday) |
+| `J` `K` | reorder within a list |
+| `enter` | Claude on this todo: a new window in the project's repository, with the todo as the first prompt |
+| `/` | filter; `esc` clears it |
+| `E` | the whole file in `$EDITOR` |
+
+Editing a todo is a line of vim: insert and normal mode, `h l w b e 0 $`,
+`x X D C s S r u`, and `d`/`c` with a motion (`dw`, `cw`, `cc`…). `enter`
+saves, and so does `esc` in normal mode; `^c` cancels. A todo left empty
+is deleted.
+
+Claude starts in the project's folder: the linked repository with that
+name, else `~/dev/PROJECT`, `~/dev/*/PROJECT` or `~/PROJECT`. When there is
+none, the parent project's folder (`pawshake/feature-x` starts in
+`~/dev/pawshake`), else your home folder.
+
+The todos are a markdown file, `~/.config/home/todo.md` (`HOME_TODO` points
+elsewhere, say into a repository for history), with a heading per list:
+
+```markdown
+# Today
+
+- [ ] Answer Stripe support about payouts #backend
+
+# Done
+
+- [x] 2026-12-21 Codex hooks for the agent pills #dotfiles
+```
+
+The status line shows the first todo for today as a pill, with how many
+more there are: ` Answer Stripe support about payouts +1` (from `home todo
+status`). It is redrawn as soon as you change a todo.
 
 ## Linking repositories
 

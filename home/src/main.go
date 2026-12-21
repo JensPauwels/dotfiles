@@ -13,6 +13,8 @@ home pr OWNER/NAME#123    review that one (a pull request URL works too)
 home open                 open a linked repository or worktree in a new window
 home sessions             tmux sessions and tmuxinator projects
 home wt                   review worktrees: reopen, remove
+home todo                 your todos: Today, Next, Someday, with vim keys
+home todo status          the first todo for today, as a pill for the status line
 home pf                   the port forward dashboard
 
 home link [PATH]          link the clone here (or at PATH) to its GitHub repository
@@ -46,6 +48,8 @@ func main() {
 		err = runTUI(sessionScreen())
 	case "wt":
 		err = runTUI(worktreeScreen())
+	case "todo":
+		err = cmdTodo(args[1:])
 	case "link":
 		err = cmdLink(args[1:])
 	case "unlink":
